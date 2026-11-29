@@ -29,14 +29,12 @@ jobs:
             (
               cd "$work"
               cp package-lock.json previous.json
-              if [ "$directory" = "Season-2/Level-3" ]; then
-                npm install --package-lock-only --ignore-scripts --no-audit --save-dev --save-exact mocha@12.0.3
-              fi
+              npm update --package-lock-only --ignore-scripts --no-audit
               # npm audit fix can return 1 if residual advisories exist; inspect the actual report.
               npm audit fix --package-lock-only --ignore-scripts --json > audit-fix.json || test -s audit-fix.json
               node -e 'const d=process.argv[1],a=require("./previous.json").packages,b=require("./package-lock.json").packages;console.log("MANIFEST "+JSON.stringify([d,require("./package.json")]));for(const [k,v] of Object.entries(b))if(JSON.stringify(a[k])!==JSON.stringify(v))console.log("PATCH_LOCK "+JSON.stringify([d,k,v]));for(const k of Object.keys(a))if(!b[k])console.log("PATCH_REMOVE "+JSON.stringify([d,k]));' "$directory"
               npm audit --package-lock-only --json --ignore-scripts > final-audit.json || test -s final-audit.json
-              node -e 'const a=require("./final-audit.json");if(a.error)throw Error(a.error.code);console.log("CANDIDATE_AUDIT "+JSON.stringify([process.argv[1],a.metadata.vulnerabilities,Object.entries(a.vulnerabilities||{}).map(([k,v])=>[k,v.severity,v.fixAvailable])]))' "$directory"
+              node -e 'const a=require("./final-audit.json");if(a.error)throw Error(a.error.code);console.log("CANDIDATE_AUDIT "+JSON.stringify([process.argv[1],a.metadata.vulnerabilities,Object.entries(a.vulnerabilities||{}).map(([k,v])=>[k,v.severity,v.range,v.via.map(x=>typeof x==="string"?x:({title:x.title,range:x.range,url:x.url})),v.fixAvailable])]))' "$directory"
             )
           done
       - name: Inspect existing locked dependencies for known advisories
