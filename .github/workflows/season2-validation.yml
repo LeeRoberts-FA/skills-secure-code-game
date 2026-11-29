@@ -32,6 +32,7 @@ jobs:
           npm ci --ignore-scripts
           npx --no-install mocha tests.js
           npx --no-install mocha hack.js
+          node rate-limit.test.cjs
   flask:
     runs-on: ubuntu-latest
     timeout-minutes: 5

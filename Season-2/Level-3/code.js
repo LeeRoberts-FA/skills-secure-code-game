@@ -10,6 +10,7 @@
 // 6. Compare your solution with solution.js
 
 const express = require("express");
+const { rateLimit } = require("express-rate-limit");
 const bodyParser = require("body-parser");
 const { SaxesParser } = require("saxes");
 const multer = require("multer");
@@ -19,13 +20,19 @@ const os = require("node:os");
 const { randomUUID } = require("node:crypto");
 const app = express();
 
+// Limit requests before parsing bodies. This in-memory store is suitable for the
+// single-process training service only; production needs a shared bounded store.
+const requestLimiter = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-8", legacyHeaders: false });
+const uploadLimiter = rateLimit({ windowMs: 60_000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false });
+app.use(requestLimiter);
+
 app.use(bodyParser.json());
 app.use(bodyParser.text({ type: "application/xml" }));
 
 const storage = multer.memoryStorage();
 const upload = multer({ storage, limits: { fileSize: 1048576, files: 1 } });
 
-app.post("/ufo/upload", upload.single("file"), (req, res) => {
+app.post("/ufo/upload", uploadLimiter, upload.single("file"), (req, res) => {
   if (!req.file) {
     return res.status(400).send("No file uploaded.");
   }
