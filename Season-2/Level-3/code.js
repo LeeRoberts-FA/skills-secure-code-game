@@ -11,7 +11,7 @@
 
 const express = require("express");
 const bodyParser = require("body-parser");
-const libxmljs = require("libxmljs");
+const { SaxesParser } = require("saxes");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
@@ -47,25 +47,25 @@ app.post("/ufo", (req, res) => {
       if (typeof req.body !== "string" || /<!\s*(?:DOCTYPE|ENTITY)\b/i.test(req.body)) {
         return res.status(400).send("Invalid XML: DTDs and entity declarations are prohibited");
       }
-      const xmlDoc = libxmljs.parseXml(req.body, {
-        replaceEntities: false,
-        noent: false,
-        recover: false,
-        nonet: true,
-        dtdload: false,
-      });
-
       const extractedContent = [];
-
-      xmlDoc
-        .root()
-        .childNodes()
-        .forEach((node) => {
-          if (node.type() === "element") {
-            extractedContent.push(node.text());
-          }
-        });
-
+      let depth = 0;
+      let child = "";
+      const parser = new SaxesParser({ xmlns: true });
+      parser.on("doctype", () => { throw new Error("DTD prohibited"); });
+      parser.on("error", error => { throw error; });
+      parser.on("opentag", () => {
+        depth += 1;
+        if (depth > 64) throw new Error("XML depth limit exceeded");
+        if (depth === 2) child = "";
+      });
+      const append = value => { if (depth >= 2) child += value; };
+      parser.on("text", append);
+      parser.on("cdata", append);
+      parser.on("closetag", () => {
+        if (depth === 2) extractedContent.push(child);
+        depth -= 1;
+      });
+      parser.write(req.body).close();
       res.status(200).set("Content-Type", "text/plain").send(extractedContent.join(" "));
     } catch (error) {
       res.status(400).send("Invalid XML: malformed document");

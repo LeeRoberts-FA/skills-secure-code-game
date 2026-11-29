@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 jobs:
-  regression:
+  go:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -17,20 +17,38 @@ jobs:
       - name: Original Go functional and security tests
         working-directory: Season-2/Level-2
         run: go test -race -v .
+  xml:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Original XML tests (isolated runner)
         working-directory: Season-2/Level-3
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npx --no-install mocha tests.js
           npx --no-install mocha hack.js
+  flask:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
       - name: Original Flask and added defensive tests
         working-directory: Season-2/Level-4
         run: |
           python3 -m pip install flask flask-testing
           python3 tests.py
           python3 defensive_tests.py
+  javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: JavaScript API defensive checks
         run: node Season-2/Level-5/defensive_tests.cjs
