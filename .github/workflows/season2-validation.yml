@@ -1,0 +1,19 @@
+name: Season 2 defensive regression validation
+on:
+  push:
+    paths: ['Season-2/**', '.github/workflows/season2-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24.x'
+      - name: Original Go functional and security tests
+        working-directory: Season-2/Level-2
+        run: go test -race -v .
