@@ -17,3 +17,20 @@ jobs:
       - name: Original Go functional and security tests
         working-directory: Season-2/Level-2
         run: go test -race -v .
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Original XML tests (isolated runner)
+        working-directory: Season-2/Level-3
+        run: |
+          npm ci
+          npx --no-install mocha tests.js
+          npx --no-install mocha hack.js
+      - name: Original Flask and added defensive tests
+        working-directory: Season-2/Level-4
+        run: |
+          python3 -m pip install flask flask-testing
+          python3 tests.py
+          python3 defensive_tests.py
+      - name: JavaScript API defensive checks
+        run: node Season-2/Level-5/defensive_tests.cjs

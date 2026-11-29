@@ -67,7 +67,8 @@
         var inputCount = 0;
 
         function logToConsole(msg) {
-            consoleDiv.innerHTML += msg + "<br>";
+            consoleDiv.appendChild(document.createTextNode(String(msg)));
+            consoleDiv.appendChild(document.createElement("br"));
         }
 
         function getInput(prompt) {
