@@ -33,4 +33,12 @@ jobs:
         uses: github/codeql-action/autobuild@v4.37.3
 
       - name: Perform CodeQL Analysis
+        id: analyze
         uses: github/codeql-action/analyze@v4.37.3
+        with:
+          post-processed-sarif-path: ${{ runner.temp }}/scg-sarif
+
+      - name: Report source findings for remediation
+        env:
+          SARIF_DIRECTORY: ${{ runner.temp }}/scg-sarif
+        run: python3 .github/scripts/report-sarif.py
