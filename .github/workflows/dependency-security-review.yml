@@ -11,7 +11,7 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
@@ -23,25 +23,11 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Generate review-only lock candidate from clean manifest
+      - name: Audit actual committed lockfile
         env:
           REVIEW_DIRECTORY: ${{ matrix.directory }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/scg-dependency-review"
-          cp "$REVIEW_DIRECTORY"/package*.json "$RUNNER_TEMP/scg-dependency-review/"
-          cd "$RUNNER_TEMP/scg-dependency-review"
-          mv package-lock.json previous.json
-          if [ "$REVIEW_DIRECTORY" = "Season-2/Level-3" ]; then
-            node -e 'const fs=require("fs"),p=require("./package.json");p.overrides={...p.overrides,mocha:{glob:"^14.0.2",minimatch:"^11.0.1"}};fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
-          fi
-          npm install --package-lock-only --ignore-scripts --no-audit
-          npm audit --package-lock-only --json --ignore-scripts > final-audit.json || test -s final-audit.json
-          node -e 'const d=process.env.REVIEW_DIRECTORY,a=require("./previous.json").packages,b=require("./package-lock.json").packages;console.log("MANIFEST "+JSON.stringify([d,require("./package.json")]));for(const [k,v] of Object.entries(b))if(JSON.stringify(a[k])!==JSON.stringify(v))console.log("PATCH_LOCK "+JSON.stringify([d,k,v]));for(const k of Object.keys(a))if(!b[k])console.log("PATCH_REMOVE "+JSON.stringify([d,k]));const r=require("./final-audit.json");if(r.error)throw Error(r.error.code);console.log("CANDIDATE_AUDIT "+JSON.stringify([d,r.metadata.vulnerabilities,Object.entries(r.vulnerabilities||{}).map(([k,v])=>[k,v.severity,v.range,v.fixAvailable])]))'
-      - name: Inspect existing committed lock for advisories
-        env:
-          REVIEW_DIRECTORY: ${{ matrix.directory }}
-        run: |
           cd "$REVIEW_DIRECTORY"
           npm audit --package-lock-only --json --ignore-scripts > "$RUNNER_TEMP/committed-audit.json" || test -s "$RUNNER_TEMP/committed-audit.json"
-          node -e 'const a=require(process.argv[1]);if(a.error)throw Error(a.error.code);console.log("AUDIT "+JSON.stringify([process.env.REVIEW_DIRECTORY,a.metadata.vulnerabilities,Object.keys(a.vulnerabilities||{})]))' "$RUNNER_TEMP/committed-audit.json"
+          node -e 'const a=require(process.argv[1]);if(a.error)throw Error(a.error.code);const d=process.env.REVIEW_DIRECTORY;const v=a.metadata.vulnerabilities;console.log("AUDIT "+JSON.stringify([d,v,Object.entries(a.vulnerabilities||{}).map(([k,x])=>[k,x.severity,x.range])]));if(d==="Season-2/Level-3"&&v.total>0)process.exitCode=1;if(d==="Season-3")console.log("Historical dependency report only; upstream AI exercises are unavailable for functional verification. Findings remain visible and unresolved until remediated.")' "$RUNNER_TEMP/committed-audit.json"
