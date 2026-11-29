@@ -26,3 +26,13 @@ jobs:
           /tmp/scg-hack | tee /tmp/scg-results
           grep -F 'CONGRATULATIONS LEVEL 2 PASSED!' /tmp/scg-results
           if grep -F '<SOS>' /tmp/scg-results; then exit 1; fi
+      - name: Install exercise Python dependencies
+        run: python3 -m pip install flask bcrypt
+      - name: Level 3 original regression and security tests
+        working-directory: Season-1/Level-3
+        run: |
+          python3 tests.py
+          python3 hack.py
+      - name: Level 5 original crypto regression tests
+        working-directory: Season-1/Level-5
+        run: python3 tests.py
