@@ -1,0 +1,19 @@
+name: Season 2 browser security validation
+on:
+  push:
+    paths: ['Season-2/**', '.github/workflows/season2-browser-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated test dependencies
+        run: |
+          python3 -m pip install flask playwright
+          python3 -m playwright install --with-deps chromium
+      - name: Run original scenarios in loopback-only browser
+        run: python3 Season-2/browser_validation.py
