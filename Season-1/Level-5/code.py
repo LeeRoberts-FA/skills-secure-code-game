@@ -2,9 +2,7 @@
 
 # This is the last level of our first season, good luck!
 
-import binascii
 import secrets
-import hashlib
 import os
 import bcrypt
 
@@ -23,18 +21,21 @@ class Random_generator:
         return bcrypt.gensalt(rounds=rounds)
 
 class SHA256_hasher:
-
-    # produces the password hash by combining password + salt because hashing
+    """Historical API name only; use bcrypt directly, without fast prehashing."""
     def password_hash(self, password, salt):
-        password = binascii.hexlify(hashlib.sha256(password.encode()).digest())
-        password_hash = bcrypt.hashpw(password, salt)
-        return password_hash.decode('ascii')
+        encoded = password.encode('utf-8')
+        if len(encoded) > 72:
+            raise ValueError('Password exceeds bcrypt 72-byte limit')
+        return bcrypt.hashpw(encoded, salt).decode('ascii')
 
-    # verifies that the hashed password reverses to the plain text version on verification
     def password_verification(self, password, password_hash):
-        password = binascii.hexlify(hashlib.sha256(password.encode()).digest())
-        password_hash = password_hash.encode('ascii')
-        return bcrypt.checkpw(password, password_hash)
+        try:
+            encoded = password.encode('utf-8')
+            if len(encoded) > 72:
+                return False
+            return bcrypt.checkpw(encoded, password_hash.encode('ascii'))
+        except (ValueError, TypeError, AttributeError):
+            return False
 
 class MD5_hasher:
     # Compatibility name for the exercise API only. Never generate MD5 hashes.

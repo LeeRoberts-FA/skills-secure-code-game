@@ -24,11 +24,19 @@ class TaxPayer:
 
     @staticmethod
     def _asset_path(path, suffix):
-        if not path:
+        # This lab ships exactly two approved assets. Treat external paths as
+        # identifiers, not filesystem paths, and never join untrusted input.
+        root = Path(__file__).resolve().parent
+        assets = root / 'assets'
+        allowed = {'.png': assets / 'prof_picture.png',
+                   '.pdf': assets / 'tax_form.pdf'}
+        candidate = allowed.get(suffix)
+        if not isinstance(path, str) or candidate is None:
             return None
-        root = (Path(__file__).resolve().parent / 'assets').resolve()
-        candidate = (Path(__file__).resolve().parent / path).resolve()
-        if not candidate.is_relative_to(root) or candidate.suffix.lower() != suffix or not candidate.is_file():
+        if path not in (str(candidate.relative_to(root)), str(candidate)):
+            return None
+        # The trusted fixture must not point outside its directory via symlink.
+        if candidate.is_symlink() or candidate.resolve().parent != assets.resolve() or not candidate.is_file():
             return None
         return str(candidate)
 
