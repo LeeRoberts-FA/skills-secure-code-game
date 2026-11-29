@@ -1,0 +1,28 @@
+name: Season 1 defensive regression validation
+on:
+  push:
+    paths: ['Season-1/**', '.github/workflows/season1-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Level 1 original regression and security tests
+        working-directory: Season-1/Level-1
+        run: |
+          python3 tests.py
+          python3 hack.py
+      - name: Level 2 original C tests
+        working-directory: Season-1/Level-2
+        run: |
+          set -euo pipefail
+          gcc -Wall -Wextra tests.c -o /tmp/scg-tests
+          gcc -Wall -Wextra hack.c -o /tmp/scg-hack
+          /tmp/scg-tests
+          /tmp/scg-hack | tee /tmp/scg-results
+          grep -F 'CONGRATULATIONS LEVEL 2 PASSED!' /tmp/scg-results
+          if grep -F '<SOS>' /tmp/scg-results; then exit 1; fi
