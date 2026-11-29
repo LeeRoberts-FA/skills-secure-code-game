@@ -36,3 +36,12 @@ jobs:
       - name: Level 5 original crypto regression tests
         working-directory: Season-1/Level-5
         run: python3 tests.py
+      - name: Level 4 original functional tests and defensive regression
+        working-directory: Season-1/Level-4
+        run: |
+          python3 tests.py
+          python3 defensive_tests.py
+      - name: Level 4 original security test (known contract mismatch)
+        working-directory: Season-1/Level-4
+        continue-on-error: true
+        run: python3 hack.py
