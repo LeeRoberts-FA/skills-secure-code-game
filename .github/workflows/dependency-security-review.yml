@@ -11,7 +11,11 @@ permissions:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        directory: ['Season-2/Level-3', 'Season-3']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,35 +23,25 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '22'
-      - name: Prepare patched dependency candidates without changing repository
+      - name: Generate review-only lock candidate from clean manifest
+        env:
+          REVIEW_DIRECTORY: ${{ matrix.directory }}
         run: |
           set -euo pipefail
-          for directory in Season-2/Level-3 Season-3; do
-            work="$RUNNER_TEMP/scg-audit-${directory//\//-}"
-            mkdir -p "$work"
-            cp "$directory"/package*.json "$work/"
-            (
-              cd "$work"
-              cp package-lock.json previous.json
-              npm update --package-lock-only --ignore-scripts --no-audit
-              # npm audit fix can return 1 if residual advisories exist; inspect the actual report.
-              npm audit fix --package-lock-only --ignore-scripts --json > audit-fix.json || test -s audit-fix.json
-              node -e 'const d=process.argv[1],a=require("./previous.json").packages,b=require("./package-lock.json").packages;console.log("MANIFEST "+JSON.stringify([d,require("./package.json")]));for(const [k,v] of Object.entries(b))if(JSON.stringify(a[k])!==JSON.stringify(v))console.log("PATCH_LOCK "+JSON.stringify([d,k,v]));for(const k of Object.keys(a))if(!b[k])console.log("PATCH_REMOVE "+JSON.stringify([d,k]));' "$directory"
-              npm audit --package-lock-only --json --ignore-scripts > final-audit.json || test -s final-audit.json
-              node -e 'const a=require("./final-audit.json");if(a.error)throw Error(a.error.code);console.log("CANDIDATE_AUDIT "+JSON.stringify([process.argv[1],a.metadata.vulnerabilities,Object.entries(a.vulnerabilities||{}).map(([k,v])=>[k,v.severity,v.range,v.via.map(x=>typeof x==="string"?x:({title:x.title,range:x.range,url:x.url})),v.fixAvailable])]))' "$directory"
-            )
-          done
-      - name: Inspect existing locked dependencies for known advisories
+          mkdir -p "$RUNNER_TEMP/scg-dependency-review"
+          cp "$REVIEW_DIRECTORY"/package*.json "$RUNNER_TEMP/scg-dependency-review/"
+          cd "$RUNNER_TEMP/scg-dependency-review"
+          mv package-lock.json previous.json
+          if [ "$REVIEW_DIRECTORY" = "Season-2/Level-3" ]; then
+            node -e 'const fs=require("fs"),p=require("./package.json");p.overrides={...p.overrides,mocha:{glob:"^14.0.2",minimatch:"^11.0.1"}};fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n")'
+          fi
+          npm install --package-lock-only --ignore-scripts --no-audit
+          npm audit --package-lock-only --json --ignore-scripts > final-audit.json || test -s final-audit.json
+          node -e 'const d=process.env.REVIEW_DIRECTORY,a=require("./previous.json").packages,b=require("./package-lock.json").packages;console.log("MANIFEST "+JSON.stringify([d,require("./package.json")]));for(const [k,v] of Object.entries(b))if(JSON.stringify(a[k])!==JSON.stringify(v))console.log("PATCH_LOCK "+JSON.stringify([d,k,v]));for(const k of Object.keys(a))if(!b[k])console.log("PATCH_REMOVE "+JSON.stringify([d,k]));const r=require("./final-audit.json");if(r.error)throw Error(r.error.code);console.log("CANDIDATE_AUDIT "+JSON.stringify([d,r.metadata.vulnerabilities,Object.entries(r.vulnerabilities||{}).map(([k,v])=>[k,v.severity,v.range,v.fixAvailable])]))'
+      - name: Inspect existing committed lock for advisories
+        env:
+          REVIEW_DIRECTORY: ${{ matrix.directory }}
         run: |
-          python3 - <<'PY'
-          import json, subprocess
-          from pathlib import Path
-          for directory in ('Season-2/Level-3', 'Season-3'):
-              result = subprocess.run(['npm', 'audit', '--package-lock-only', '--json', '--ignore-scripts'], cwd=directory, text=True, capture_output=True)
-              data = json.loads(result.stdout)
-              if 'error' in data:
-                  raise SystemExit(f'Audit unavailable for {directory}: {data["error"].get("code")}')
-              print("AUDIT "+directory+" "+json.dumps(data.get("metadata", {}).get("vulnerabilities", {})))
-              for name, vuln in data.get("vulnerabilities", {}).items():
-                  print("ADVISORY "+json.dumps({"directory":directory,"package":name,"severity":vuln.get("severity"),"range":vuln.get("range"),"fixAvailable":vuln.get("fixAvailable")}))
-          PY
+          cd "$REVIEW_DIRECTORY"
+          npm audit --package-lock-only --json --ignore-scripts > "$RUNNER_TEMP/committed-audit.json" || test -s "$RUNNER_TEMP/committed-audit.json"
+          node -e 'const a=require(process.argv[1]);if(a.error)throw Error(a.error.code);console.log("AUDIT "+JSON.stringify([process.env.REVIEW_DIRECTORY,a.metadata.vulnerabilities,Object.keys(a.vulnerabilities||{})]))' "$RUNNER_TEMP/committed-audit.json"
